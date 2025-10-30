@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Реестр проблем</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50">
+    <div id="app" class="min-h-screen p-8">
+        <div class="max-w-7xl mx-auto">
+            <div class="flex items-center justify-between mb-8">
+                <h1 class="text-3xl font-bold text-gray-900">Реестр проблем</h1>
+                <div class="text-sm text-green-600 font-semibold">☁️ Данные в облаке (Supabase)</div>
+            </div>
+
+            <!-- Форма -->
+            <div class="bg-white rounded-lg shadow-md p-6 mb-8">
+                <h2 class="text-xl font-semibold text-gray-800 mb-6">Добавить новую проблему</h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div class="relative">
+                        <input type="text" id="equipment" placeholder="Оборудование" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        <div id="equipmentSuggestions" class="absolute top-full left-0 right-0 bg-white border border-gray-300 rounded-lg mt-1 shadow-lg z-10 hidden"></div>
+                    </div>
+                    <input type="text" id="line" placeholder="Линия производства" class="p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    <input type="text" id="direction" placeholder="Направление проблемы" class="p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    <input type="text" id="responsible" placeholder="Ответственный" class="p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+
+                <textarea id="description" placeholder="Описание проблемы" class="w-full p-3 border border-gray-300 rounded-lg mb-4 focus:ring-2 focus:ring-blue-500 focus:border-transparent" rows="3"></textarea>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <textarea id="rootCause" placeholder="Причина возникновения проблемы" class="p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" rows="2"></textarea>
+                    <select id="causeType" class="p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        <option value="человек">Человек</option>
+                        <option value="машина">Машина</option>
+                        <option value="материалы">Материалы</option>
+                    </select>
+                </div>
+
+                <button onclick="addProblem()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded-lg flex items-center gap-2 transition">
+                    ➕ Добавить проблему
+                </button>
+            </div>
+
+            <!-- Статистика -->
+            <div id="stats" class="hidden grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                <div class="bg-white border border-gray-200 rounded-lg p-4">
+                    <p class="text-sm text-gray-600">Всего проблем</p>
+                    <p id="statTotal" class="text-3xl font-bold text-gray-900">0</p>
+                </div>
+                <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <p class="text-sm text-blue-600">Человек</p>
+                    <p id="statHuman" class="text-3xl font-bold text-blue-800">0</p>
+                </div>
+                <div class="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                    <p class="text-sm text-orange-600">Машина</p>
+                    <p id="statMachine" class="text-3xl font-bold text-orange-800">0</p>
+                </div>
+                <div class="bg-green-50 border border-green-200 rounded-lg p-4">
+                    <p class="text-sm text-green-600">Материалы</p>
+                    <p id="statMaterials" class="text-3xl font-bold text-green-800">0</p>
+                </div>
+            </div>
+
+            <!-- Кнопки -->
+            <div id="buttons" class="hidden flex gap-3 mb-8">
+                <button onclick="exportToCSV()" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-6 rounded-lg flex items-center gap-2 transition">
+                    💾 Экспортировать в CSV
+                </button>
+                <button onclick="clearAll()" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-6 rounded-lg flex items-center gap-2 transition">
+                    🗑️ Очистить всё
+                </button>
+            </div>
+
+            <!-- Таблица -->
+            <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                <div id="emptyState" class="p-8 text-center text-gray-500">
+                    <p>Проблем не добавлено. Добавьте первую проблему выше.</p>
+                </div>
+                <div id="tableContainer" class="overflow-x-auto hidden">
+                    <table class="w-full">
+                        <thead class="bg-gray-100 border-b">
+                            <tr>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-700 text-sm cursor-pointer hover:bg-gray-200" onclick="handleSort('date')">Дата ↕</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-700 text-sm cursor-pointer hover:bg-gray-200" onclick="handleSort('equipment')">Оборудование ↕</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-700 text-sm cursor-pointer hover:bg-gray-200" onclick="handleSort('line')">Линия ↕</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-700 text-sm">Направление</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-700 text-sm">Описание</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-700 text-sm">Корневая причина</th>
+                                <th class="px-4 py-3 text-center font-semibold text-gray-700 text-sm cursor-pointer hover:bg-gray-200" onclick="handleSort('causeType')">Тип ↕</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-700 text-sm">Ответственный</th>
+                                <th class="px-4 py-3 text-center font-semibold text-gray-700 text-sm">Действие</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://xuvqddzsowadvpabrclw.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh1dnFkZHpzb3dhZHZwYWJyY2x3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjE4MjEwOTUsImV4cCI6MjA3NzM5NzA5NX0.gfVXeQW5kcNt2sNT574XXD5N-SRU0qaz6wI6U5CUPR8';
+
+        let problems = [];
+        let sortConfig = { key: 'date', direction: 'desc' };
+
+        async function supabaseCall(method, endpoint, body = null) {
+            const url = `${SUPABASE_URL}/rest/v1/${endpoint}`;
+            const options = {
+                method,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${SUPABASE_KEY}`,
+                    'apikey': SUPABASE_KEY,
+                },
+            };
+            
+            if (body) options.body = JSON.stringify(body);
+            
+            const response = await fetch(url, options);
+            if (!response.ok) throw new Error(`Supabase error: ${response.statusText}`);
+            return response.json();
+        }
+
+        async function loadProblems() {
+            try {
+                const data = await supabaseCall('GET', 'problems?order=created_at.desc');
+                problems = data.map(p => ({
+                    id: p.id,
+                    equipment: p.equipment || '',
+                    line: p.line || '',
+                    description: p.description || '',
+                    direction: p.direction || '',
+                    rootCause: p.root_cause || '',
+                    causeType: p.cause_type || 'человек',
+                    responsible: p.responsible || '',
+                    date: p.date || new Date().toLocaleString('ru-RU')
+                }));
+                render();
+            } catch (error) {
+                console.error('Ошибка загрузки:', error);
+                alert('Ошибка подключения к базе данных');
+            }
+        }
+
+        async function addProblem() {
+            const equipment = document.getElementById('equipment').value;
+            const line = document.getElementById('line').value;
+            const description = document.getElementById('description').value;
+            const direction = document.getElementById('direction').value;
+            const rootCause = document.getElementById('rootCause').value;
+            const causeType = document.getElementById('causeType').value;
+            const responsible = document.getElementById('responsible').value;
+
+            const hasData = [equipment, line, description, direction, rootCause, responsible].some(v => v.trim());
+            if (!hasData) {
+                alert('Пожалуйста, заполните хотя бы одно поле');
+                return;
+            }
+
+            try {
+                const newRecord = {
+                    equipment: equipment || null,
+                    line: line || null,
+                    description: description || null,
+                    direction: direction || null,
+                    root_cause: rootCause || null,
+                    cause_type: causeType,
+                    responsible: responsible || null,
+                    date: new Date().toLocaleString('ru-RU')
+                };
+
+                const response = await supabaseCall('POST', 'problems', newRecord);
+                
+                problems.unshift({
+                    id: response[0].id,
+                    equipment: response[0].equipment || '',
+                    line: response[0].line || '',
+                    description: response[0].description || '',
+                    direction: response[0].direction || '',
+                    rootCause: response[0].root_cause || '',
+                    causeType: response[0].cause_type || 'человек',
+                    responsible: response[0].responsible || '',
+                    date: response[0].date
+                });
+
+                document.getElementById('equipment').value = '';
+                document.getElementById('line').value = '';
+                document.getElementById('description').value = '';
+                document.getElementById('direction').value = '';
+                document.getElementById('rootCause').value = '';
+                document.getElementById('responsible').value = '';
+
+                render();
+            } catch (error) {
+                console.error('Ошибка добавления:', error);
+                alert('Ошибка при добавлении проблемы');
+            }
+        }
+
+        async function deleteProblem(id) {
+            try {
+                await supabaseCall('DELETE', `problems?id=eq.${id}`);
+                problems = problems.filter(p => p.id !== id);
+                render();
+            } catch (error) {
+                console.error('Ошибка удаления:', error);
+                alert('Ошибка при удалении');
+            }
+        }
+
+        async function clearAll() {
+            if (!confirm('Вы уверены? Это удалит все данные!')) return;
+            try {
+                await supabaseCall('DELETE', 'problems');
+                problems = [];
+                render();
+            } catch (error) {
+                console.error('Ошибка очистки:', error);
+                alert('Ошибка при очистке');
+            }
+        }
+
+        function handleSort(key) {
+            if (sortConfig.key === key) {
+                sortConfig.direction = sortConfig.direction === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortConfig.key = key;
+                sortConfig.direction = 'asc';
+            }
+            render();
+        }
+
+        function getSortedProblems() {
+            return [...problems].sort((a, b) => {
+                let aVal = a[sortConfig.key];
+                let bVal = b[sortConfig.key];
+
+                if (sortConfig.key === 'date') {
+                    aVal = new Date(a.date);
+                    bVal = new Date(b.date);
+                }
+
+                if (aVal < bVal) return sortConfig.direction === 'asc' ? -1 : 1;
+                if (aVal > bVal) return sortConfig.direction === 'asc' ? 1 : -1;
+                return 0;
+            });
+        }
+
+        function exportToCSV() {
+            if (problems.length === 0) {
+                alert('Нет данных для экспорта');
+                return;
+            }
+
+            const headers = ['Дата', 'Оборудование', 'Линия', 'Направление', 'Описание', 'Корневая причина', 'Тип', 'Ответственный'];
+            const rows = problems.map(p => [p.date, p.equipment, p.line, p.direction, p.description, p.rootCause, p.causeType, p.responsible]);
+
+            let csv = headers.join(';') + '\n';
+            rows.forEach(row => {
+                csv += row.map(cell => `"${cell || ''}"`).join(';') + '\n';
+            });
+
+            const link = document.createElement('a');
+            link.href = 'data:text/csv;charset=utf-8,%EF%BB%BF' + encodeURIComponent(csv);
+            link.download = `problems-registry-${new Date().toISOString().split('T')[0]}.csv`;
+            link.click();
+        }
+
+        function getCauseColor(type) {
+            const colors = {
+                'человек': 'bg-blue-100 text-blue-800',
+                'машина': 'bg-orange-100 text-orange-800',
+                'материалы': 'bg-green-100 text-green-800'
+            };
+            return colors[type] || 'bg-gray-100 text-gray-800';
+        }
+
+        function render() {
+            const sorted = getSortedProblems();
+            const stats = {
+                total: problems.length,
+                human: problems.filter(p => p.causeType === 'человек').length,
+                machine: problems.filter(p => p.causeType === 'машина').length,
+                materials: problems.filter(p => p.causeType === 'материалы').length
+            };
+
+            document.getElementById('stats').classList.toggle('hidden', problems.length === 0);
+            document.getElementById('buttons').classList.toggle('hidden', problems.length === 0);
+            document.getElementById('emptyState').classList.toggle('hidden', problems.length > 0);
+            document.getElementById('tableContainer').classList.toggle('hidden', problems.length === 0);
+
+            document.getElementById('statTotal').textContent = stats.total;
+            document.getElementById('statHuman').textContent = stats.human;
+            document.getElementById('statMachine').textContent = stats.machine;
+            document.getElementById('statMaterials').textContent = stats.materials;
+
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = sorted.map((p, idx) => `
+                <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}">
+                    <td class="px-4 py-3 text-xs text-gray-600">${p.date}</td>
+                    <td class="px-4 py-3 text-sm font-medium text-gray-800">${p.equipment || '—'}</td>
+                    <td class="px-4 py-3 text-sm text-gray-600">${p.line || '—'}</td>
+                    <td class="px-4 py-3 text-sm text-gray-600">${p.direction || '—'}</td>
+                    <td class="px-4 py-3 text-sm text-gray-600">${p.description || '—'}</td>
+                    <td class="px-4 py-3 text-sm text-gray-600">${p.rootCause || '—'}</td>
+                    <td class="px-4 py-3 text-center"><span class="text-xs font-semibold px-2 py-1 rounded-full ${getCauseColor(p.causeType)}">${p.causeType}</span></td>
+                    <td class="px-4 py-3 text-sm font-medium text-gray-800">${p.responsible || '—'}</td>
+                    <td class="px-4 py-3 text-center">
+                        <button onclick="deleteProblem(${p.id})" class="text-red-600 hover:text-red-800">🗑️</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        loadProblems();
+    </script>
+</body>
+</html>
